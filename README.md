@@ -73,8 +73,6 @@ sequenceDiagram
 
 
 
-
-
 🌟 Key Technical Implementations
 1. 🔐 Enterprise Security (Zero Trust)
 JWT Authentication: Stateless token-based authentication using jjwt. Tokens contain username, role, and userId.
@@ -125,8 +123,8 @@ Docker (for Redis)
 2. Clone the Repository:
 
 bash
-git clone https://github.com/your-username/smartqueue.git
-cd smartqueue
+git clone https://github.com/arunlipun/SmartQueue.git
+cd SmartQueue
 3. Start Redis (via Docker):
 
 bash
@@ -155,15 +153,4 @@ Test the /auth/login endpoint to generate a JWT.
 
 Use the token to access protected endpoints via the Gateway (localhost:8080).
 
-Documentation maintained by [Arun Mohapatra]
 
-text
-
----
-
-### 🎯 Ye Document Kyun Best Hai?
-1.  **Visual Diagram:** `mermaid` code GitHub par ek sequence diagram banata hai, jise dekh kar hi recruiter samajh jayega ki aapne actual production-level flow banaya hai.
-2.  **Buzzwords (Sahi Jagah):** Zero Trust, Cache Eviction, Token Bucket, RBAC, FIFO. Ye words dikhate hain ki aapne architecture ko deeply samjha hai.
-3.  **Instant Run:** Recruiter ko run karne ka tarika bhi mil jayega (without revealing your actual passwords).
-
-Bas is text ko copy karke apni `README.md` file mein paste karein aur `git push` kar dein. Aapka GitHub profile ekdum professional lagega!
