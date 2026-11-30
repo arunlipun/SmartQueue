@@ -154,8 +154,5 @@ sequenceDiagram
 
 
 
-Test the /auth/login endpoint to generate a JWT.
-
-Use the token to access protected endpoints via the Gateway (localhost:8080).
 
 
