@@ -1,8 +1,88 @@
 # 🚀 SmartQueue: Production-Grade Microservices Architecture
 
-Welcome to **SmartQueue**, a highly scalable and secure Restaurant Order & Kitchen Queue Management system built using **Spring Boot (Java 21)**. This project implements Enterprise-level security, caching, and asynchronous processing.
+Welcome to **SmartQueue**, a highly scalable, secure, and resilient Restaurant Order & Kitchen Queue Management system. Built using **Spring Boot (Java 21)** and **Spring Cloud**, this project implements enterprise-level design patterns including Zero-Trust Security, Redis Caching, and Asynchronous Background Processing.
+
+---
+
+## 🏗️ System Architecture & Flow
+
+The system strictly follows a **Microservices Architecture**. All external traffic from the client (User, Admin, Kitchen) must pass through the **API Gateway**, which acts as a single entry point for authentication, rate-limiting, and routing.
+
+### 📊 Architecture Diagram
+```text
+                                +-----------------------------+
+                                |   👤 Client (Postman/App)   |
+                                +--------------+--------------+
+                                               |
+                                               | 1. Sends Request (JWT Token)
+                                               v
+                                +-----------------------------+
+                                | 🛡️ API Gateway (Port 8080)  |
+                                |-----------------------------|
+                                | - JWT Verification          |
+                                | - Rate Limiting (Redis)     |
+                                | - Routing (Eureka)          |
+                                +--------------+--------------+
+                                               |
+                 +-----------------------------+-----------------------------+
+                 |                             |                             |
+                 | 2. /auth/**                 | 3. /api/v1/menu/**          | 4. /api/v1/orders/**
+                 v                             v                             v
+      +-------------------+         +-------------------+         +-------------------+
+      | 🔐 Auth Service   |         | 🍔 Menu Service   |         | 📦 Order Service  |
+      |    (Port 8084)    |         |    (Port 8081)    |         |    (Port 8082)    |
+      +---------+---------+         +---------+---------+         +---------+---------+
+                |                             |                             |
+                |                             | 5. Internal Feign Call      |
+                |                             |<----------------------------+
+                |                             |    (Check & Reserve Stock)  |
+                |                             |                             |
+                | 6. Cache Check              | 7. DB Query (If Cache Miss) | 8. DB Query
+                v                             v                             v
+      +-------------------+         +-------------------+         +-------------------+
+      |   🗄️ MySQL DB     |         |   ⚡ Redis Cache  |         |   🗄️ MySQL DB     |
+      +-------------------+         +-------------------+         +-------------------+
 
 
+
+
+
+🔄 Step-by-Step Request Flow
+1. Authentication & Rate Limiting
+
+User sends login credentials to the API Gateway.
+
+Gateway checks Redis for the user's IP rate limit (Max 5 req/min). If exceeded, returns 429 Too Many Requests.
+
+If limit is okay, Gateway routes to Auth Service, which verifies the user in MySQL and returns a JWT Token.
+
+2. Fetching Menu (Caching in Action)
+
+User requests a menu item via Gateway.
+
+Gateway verifies the JWT and forwards the request with user headers (X-Auth-User, X-Auth-Role).
+
+Menu Service checks Redis Cache first.
+
+If found (Cache Hit), returns data instantly (22ms).
+
+If not found (Cache Miss), queries MySQL, saves to Redis, and then returns.
+
+3. Creating an Order (Service-to-Service)
+
+User places an order via Gateway -> Order Service.
+
+Order Service uses Feign Client to internally call Menu Service to reserve stock.
+
+The Feign Interceptor ensures the user's JWT headers are securely forwarded.
+
+Order is saved in the database with PENDING status.
+
+4. Asynchronous Kitchen Processing
+
+A Spring @Scheduled background job runs every 5 seconds.
+
+It fetches pending orders from the FIFO queue and auto-assigns them to the kitchen based on dynamic capacity limits.
 
 🌟 Key Technical Implementations
 1. 🔐 Enterprise Security (Zero Trust)
@@ -80,79 +160,12 @@ auth-service, menu-service, order-service, kitchen-service
 
 Import the provided SmartQueue.postman_collection.json into Postman.
 
+Test the /auth/login endpoint to generate a JWT.
 
-## 🏗️ System Architecture & Flow
+Use the token to access protected endpoints via the Gateway (localhost:8080).
 
-The system follows a **Zero Trust Architecture**. All external requests must pass through the **API Gateway**, which handles authentication, rate-limiting, and routing.
+Documentation maintained by [Arun Mohapatra]
 
-```mermaid
-sequenceDiagram
-    autonumber
-    actor User as 👤 User / Admin / Kitchen
-    participant GW as 🛡️ API Gateway (8080)
-    participant Redis as ⚡ Redis Cache
-    participant Auth as 🔐 Auth Service (8084)
-    participant Menu as 🍔 Menu Service (8081)
-    participant Order as 📦 Order Service (8082)
-    participant DB as 🗄️ MySQL Database
+text
 
-    %% Login Flow
-    rect rgb(240, 255, 240)
-    Note over User, Auth: 1. Authentication (Login)
-    User->>GW: POST /auth/login (credentials)
-    GW->>Redis: Check Rate Limit (Max 5 req/min)
-    alt Limit Exceeded
-        Redis-->>GW: 429 Too Many Requests
-        GW-->>User: Blocked
-    else Limit OK
-        GW->>Auth: Forward request
-        Auth->>DB: Verify User & Generate JWT
-        Auth-->>GW: Return Access & Refresh Token
-        GW-->>User: 200 OK (JWT Token)
-    end
-    end
-
-    %% Menu Flow with Caching
-    rect rgb(240, 248, 255)
-    Note over User, Menu: 2. Fetching Menu (Caching in Action)
-    User->>GW: GET /api/v1/menu/1 (Header: Bearer JWT)
-    GW->>GW: Verify JWT Signature & Extract Role
-    GW->>Menu: Forward Request (Adds X-Auth-User, X-Auth-Role)
-    Menu->>Redis: Check if "menuItem:1" exists
-    alt Cache Hit (Data found)
-        Redis-->>Menu: Return Cached JSON Data (Time: 22ms)
-    else Cache Miss (Not found)
-        Menu->>DB: SELECT * FROM menu_items WHERE id=1
-        DB-->>Menu: Return Data
-        Menu->>Redis: Save to Cache
-    end
-    Menu-->>GW: 200 OK (JSON)
-    GW-->>User: 200 OK
-    end
-
-    %% Order Flow with Internal Feign
-    rect rgb(255, 250, 240)
-    Note over User, Order: 3. Creating an Order (Service-to-Service)
-    User->>GW: POST /api/v1/orders (Order Details)
-    GW->>Order: Forward Request (with Auth Headers)
-    Order->>Menu: [Feign Client] Check Stock & Reserve
-    Note right of Menu: Internal call forwards JWT headers
-    Menu-->>Order: Stock Reserved
-    Order->>DB: Save Order (Status: PENDING)
-    Order-->>GW: 201 Created
-    GW-->>User: Order Confirmed!
-    end
-
-    %% Background Scheduler
-    rect rgb(255, 240, 245)
-    Note over Order, Menu: 4. Async Kitchen Processing (Every 5s)
-    Order->>Menu: [Spring @Scheduled] Auto-assign pending orders
-    Note right of Menu: FIFO Queue Logic based on Capacity
-    end
-
-
-
-
-
-
-
+Aap isko copy-paste kar lein. Ye aapke project ka sabse best documentation banega jisme Architecture, Features, aur Tech Stack—sab kuch ek hi jagah par milega.
