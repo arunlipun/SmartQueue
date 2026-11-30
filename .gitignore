@@ -1,0 +1,14 @@
+# Ignore compiled files and IDE folders
+target/
+*.class
+*.jar
+.idea/
+*.iml
+.vscode/
+
+# Ignore Mac/Windows system files
+.DS_Store
+Thumbs.db
+
+# Ignore logs
+*.log
