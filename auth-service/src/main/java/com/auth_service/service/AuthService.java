@@ -18,6 +18,8 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.context.request.RequestContextHolder;
+import org.springframework.web.context.request.ServletRequestAttributes;
 
 import java.time.Instant;
 import java.util.Optional;
@@ -102,11 +104,23 @@ public class AuthService {
             User user = (User) authentication.getPrincipal();
 
             // DB se user ke saare refresh tokens delete kar do.
-            // Iske baad wo kabhi naya access token nahi le paayega.
+
             refreshTokenRepository.deleteByUser(user);
+
+            //current req se access token nikalo
+            ServletRequestAttributes attributes = (ServletRequestAttributes) RequestContextHolder.getRequestAttributes();
+            if(attributes != null) {
+                String authHeader=attributes.getRequest().getHeader("Authorization");
+                if(authHeader != null && authHeader.startsWith("Bearer ")) {
+                    String token = authHeader.substring(7);
+                    jwtService.blacklistToken(token);
+                }
+            }
+
+
             SecurityContextHolder.clearContext();
         }
-        return "Logged out successfully";
+        return "Logged out successfully . Token Invalidated";
     }
 
     // ==========================================

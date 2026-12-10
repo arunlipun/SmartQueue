@@ -6,16 +6,20 @@ import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.io.Decoders;
 import io.jsonwebtoken.security.Keys;
+import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 
 import javax.crypto.SecretKey;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.concurrent.TimeUnit;
 import java.util.function.Function;
 
 @Service
+@RequiredArgsConstructor
 public class JwtService {
 
     @Value("${jwt.secret}")
@@ -26,6 +30,8 @@ public class JwtService {
 
     @Value("${jwt.refresh-token.expiration}")
     private long refreshTokenExpiration;
+
+    private final StringRedisTemplate redisTemplate;
 
     // 1. Token generate karna (Login ke waqt)
     public String generateAccessToken(String username, String role,Long userId) {
@@ -90,5 +96,21 @@ public class JwtService {
     private SecretKey getSigningKey() {
         byte[] keyBytes = Decoders.BASE64.decode(secretKey);
         return Keys.hmacShaKeyFor(keyBytes);
+    }
+
+    ///1. /redis main token save karna
+    public void blacklistToken(String token) {
+        //token is expire date nikalo
+        Date expirationDate=extractExpiration(token);
+        long timeRemaining=expirationDate.getTime() - System.currentTimeMillis();
+
+        if(timeRemaining > 0){
+            redisTemplate.opsForValue().set("blacklist:" + token ,"true",timeRemaining, TimeUnit.MILLISECONDS);
+        }
+    }
+
+    // 2. Check karna ki token blacklisted hai ya nahi
+    public boolean isTokenBlacklisted(String token) {
+        return Boolean.TRUE.equals(redisTemplate.hasKey("blacklist:" + token));
     }
 }
